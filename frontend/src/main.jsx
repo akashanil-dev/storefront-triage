@@ -12,6 +12,7 @@ import ThemeToggle from "./ThemeToggle";
 import ReportForm, { blankDraft } from "./ReportForm";
 import ReportQueue from "./ReportQueue";
 import { emptyFilters, statuses, stores, useReports } from "./reports";
+import "@fontsource-variable/atkinson-hyperlegible-next";
 import "@fontsource-variable/outfit";
 import "./styles.css";
 

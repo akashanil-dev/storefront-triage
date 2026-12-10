@@ -34,7 +34,7 @@
   --priority-low-ink: #354f65;
   --priority-low-line: #9eafbd;
   --shadow: 0 8px 28px #30201520;
-  font-family: "Outfit Variable", Outfit, sans-serif;
+  font-family: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   font-synthesis: none;
   font-weight: 400;
 }
@@ -124,6 +124,13 @@ h3,
 p,
 ul {
   margin: 0;
+}
+h1,
+h2,
+h3,
+.brand,
+.row-title {
+  font-family: "Outfit Variable", Outfit, sans-serif;
 }
 h1 {
   font-size: 48px;
@@ -594,12 +601,15 @@ main:focus,
 .original p,
 .triage p {
   white-space: pre-wrap;
-  margin-top: 5px;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  max-inline-size: 65ch;
+  margin-top: 0.5rem;
 }
 .original .contact,
 .original a {
   display: block;
-  font-size: 14px;
+  font-size: 0.9375rem;
   margin-top: 10px;
 }
 .original .contact {
@@ -626,7 +636,6 @@ main:focus,
 }
 .triage p {
   color: var(--ink);
-  font-size: 15px;
 }
 .detail-footer {
   flex-wrap: wrap;
@@ -703,7 +712,7 @@ main:focus,
 }
 .field label {
   display: block;
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 500;
   margin-bottom: 6px;
 }
@@ -715,7 +724,8 @@ main:focus,
   background: var(--surface);
   border-radius: 10px;
   padding: 10px 12px;
-  font-size: 16px;
+  font-size: 1.0625rem;
+  line-height: 1.6;
 }
 .field textarea {
   resize: vertical;
