@@ -546,3 +546,81 @@ test("menu and report transitions respect changes to the device motion preferenc
   await page.getByRole("option", { name: "Bug", exact: true }).click();
   await expect(category).toHaveText("Bug");
 });
+
+test("the status underline tracks button and dropdown selections after resizing", async ({
+  page,
+}) => {
+  await intercept(page, async () => ({ body: [initialReport] }));
+  await page.goto("/");
+  const totals = page.getByRole("group", { name: "Storefront report totals" });
+  const indicator = totals.locator(".status-indicator");
+  const current = totals.getByRole("button", { pressed: true });
+  async function expectAligned() {
+    await expect(indicator).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [line, button] = await Promise.all([
+          indicator.boundingBox(),
+          current.boundingBox(),
+        ]);
+        return (
+          Math.abs(line.x - button.x) < 1 &&
+          Math.abs(line.width - button.width) < 1
+        );
+      })
+      .toBe(true);
+  }
+  await expectAligned();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await totals.getByRole("button", { name: /^Show resolved/ }).click();
+  await totals.getByRole("button", { name: /^Show open/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(current).toHaveAccessibleName(/^Show open/);
+  await expect(indicator).not.toHaveCSS("transition-duration", "0s");
+  await expectAligned();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await choose(page, "Status", "In progress");
+  await expect(current).toHaveAccessibleName(/^Show in progress/);
+  await expectAligned();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await totals.getByRole("button", { name: /^Show total reports/ }).click();
+  await expect(indicator).toHaveCSS("transition-duration", "0s");
+  await expectAligned();
+});
+
+test("a status change shows matching loaded reports while its server result arrives", async ({
+  page,
+}) => {
+  const resolved = {
+    ...initialReport,
+    id: "00000000-0000-4000-8000-000000000002",
+    title: "Restored receipt",
+    status: "RESOLVED",
+  };
+  const updatedTitle = "Receipt confirmed by storefront";
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  await intercept(page, async (_, tenant, url) => {
+    if (url.searchParams.get("status") === "RESOLVED") {
+      await gate;
+      return { body: [{ ...resolved, title: updatedTitle }] };
+    }
+    return { body: [initialReport, resolved] };
+  });
+  await page.goto("/");
+  const rows = page.getByRole("list", { name: "Report list" });
+  await expect(rows.getByRole("button")).toHaveCount(2);
+  await page.getByRole("button", { name: /^Show resolved/ }).click();
+  try {
+    await expect(
+      rows.getByRole("button", { name: resolved.title }),
+    ).toBeVisible();
+    await expect(rows.getByRole("button")).toHaveCount(1);
+    await expect(page.getByText("Loading reports…")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(rows.getByRole("button", { name: updatedTitle })).toBeVisible();
+});

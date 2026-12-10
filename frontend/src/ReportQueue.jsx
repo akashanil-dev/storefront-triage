@@ -200,7 +200,11 @@ export default function ReportQueue({
       )}
       {data.reports?.length ? (
         <div className="queue-layout">
-          <ul className="report-list" aria-label="Report list">
+          <ul
+            key={data.filterKey}
+            className="report-list"
+            aria-label="Report list"
+          >
             {data.reports.map((report) => (
               <li key={report.id}>
                 <button
@@ -252,7 +256,7 @@ export default function ReportQueue({
           Loading reports…
         </div>
       ) : (
-        <div className="empty-state">
+        <div key={data.filterKey} className="empty-state">
           <span className="empty-icon">
             <Icon name={filtered ? "search" : "inbox"} />
           </span>

@@ -49,7 +49,8 @@ export default function ThemeToggle() {
         setMode(next);
       }}
     >
-      <Icon name={next === "light" ? "sun" : "moon"} />
+      <Icon name="sun" className="theme-sun" />
+      <Icon name="moon" className="theme-moon" />
     </button>
   );
 }

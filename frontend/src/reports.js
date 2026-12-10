@@ -56,9 +56,8 @@ export function useReports(tenant, filters) {
     loading: true,
   });
   const [revision, setRevision] = useState(0);
-  const query = new URLSearchParams(
-    Object.entries(filters).filter(([, value]) => value),
-  ).toString();
+  const activeFilters = Object.entries(filters).filter(([, value]) => value);
+  const query = new URLSearchParams(activeFilters).toString();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,7 +95,14 @@ export function useReports(tenant, filters) {
 
   return {
     ...snapshot,
-    reports: snapshot.query === query ? snapshot.reports : null,
+    filterKey: query,
+    // Keep the new filter usable while the server verifies the latest results.
+    reports:
+      snapshot.query === query
+        ? snapshot.reports
+        : (snapshot.all?.filter((report) =>
+            activeFilters.every(([field, value]) => report[field] === value),
+          ) ?? null),
     refresh: () => setRevision((current) => current + 1),
   };
 }

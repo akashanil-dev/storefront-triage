@@ -9,9 +9,10 @@ import { createRoot } from "react-dom/client";
 import Dropdown from "./Dropdown";
 import Icon from "./Icon";
 import ThemeToggle from "./ThemeToggle";
+import StatusTabs from "./StatusTabs";
 import ReportForm, { blankDraft } from "./ReportForm";
 import ReportQueue from "./ReportQueue";
-import { emptyFilters, statuses, stores, useReports } from "./reports";
+import { emptyFilters, stores, useReports } from "./reports";
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "@fontsource-variable/outfit";
 import "./styles.css";
@@ -148,35 +149,13 @@ function Workspace({
                 New report
               </a>
             </div>
-            <div
-              className="status-tabs"
-              role="group"
-              aria-label="Storefront report totals"
-            >
-              {Object.entries({ "": "All", ...statuses }).map(
-                ([status, label]) => {
-                  const count = status
-                    ? data.all?.filter((r) => r.status === status).length
-                    : data.all?.length;
-                  return (
-                    <button
-                      type="button"
-                      key={status}
-                      aria-pressed={filters.status === status}
-                      aria-label={`Show ${status ? label.toLowerCase() : "total reports"}${count == null ? "" : ", " + count}`}
-                      onClick={() =>
-                        setFilters(
-                          status ? { ...filters, status } : emptyFilters,
-                        )
-                      }
-                    >
-                      {label}
-                      <span className="count">{count ?? "—"}</span>
-                    </button>
-                  );
-                },
-              )}
-            </div>
+            <StatusTabs
+              value={filters.status}
+              reports={data.all}
+              onChange={(status) =>
+                setFilters(status ? { ...filters, status } : emptyFilters)
+              }
+            />
           </div>
           {message && (
             <p className="notice success" role="status">
