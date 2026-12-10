@@ -1,141 +1,135 @@
-import { useState } from "react";
-import {
-  AlertCircle,
-  ArrowRight,
-  Check,
-  ChevronRight,
-  CircleDashed,
-  ExternalLink,
-  Flag,
-  Inbox,
-  ListFilter,
-  LoaderCircle,
-  RefreshCw,
-  SearchX,
-  Sparkles,
-  Tag,
-} from "lucide-react";
+import { useRef, useState } from "react";
 import Dropdown from "./Dropdown";
-import { categories, priorities, request, statuses } from "./reports";
+import Icon from "./Icon";
+import {
+  categories,
+  emptyFilters,
+  priorities,
+  request,
+  statuses,
+  stores,
+} from "./reports";
 
 const formatDate = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
+  dateStyle: "medium",
+  timeStyle: "short",
 });
 const nextStatus = { OPEN: "IN_PROGRESS", IN_PROGRESS: "RESOLVED" };
 
-function ReportCard({ report, tenant, refresh }) {
-  const [updating, setUpdating] = useState(false);
+function Status({ status }) {
+  return (
+    <span className={"chip " + status.toLowerCase()}>{statuses[status]}</span>
+  );
+}
+
+function ReportDetail({ report, tenant, refresh, back }) {
   const [error, setError] = useState("");
-  const [lastUpdate, setLastUpdate] = useState(null);
+  const [applied, setApplied] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const next = nextStatus[report.status];
   const pending = report.triageState === "PENDING";
   const fallback = report.triageState === "FALLBACK";
-  const pageLink = /^https?:\/\//i.test(report.pageUrl || "")
-    ? report.pageUrl
-    : null;
   async function advance() {
-    setUpdating(true);
+    if (sending.current || applied === report.status) return;
+    sending.current = true;
+    setBusy(true);
     setError("");
     try {
       await request(tenant, "/" + encodeURIComponent(report.id) + "/status", {
         method: "PATCH",
         body: JSON.stringify({ status: next }),
       });
-      setLastUpdate(report.status);
+      setApplied(report.status);
+      refresh();
     } catch (err) {
       setError(err.message);
     } finally {
-      setUpdating(false);
-      refresh();
+      sending.current = false;
+      setBusy(false);
     }
   }
   return (
-    <article className="report">
-      <div className="report-top">
-        <span className="report-ref">#{report.id.slice(0, 8)}</span>
-        <span className={"status-chip " + report.status.toLowerCase()}>
-          <i />
-          {statuses[report.status]}
-        </span>
+    <article className="detail-panel" aria-labelledby="detail-title">
+      <button type="button" className="back-link mobile-back" onClick={back}>
+        <Icon name="back" />
+        Back to queue
+      </button>
+      <div className="detail-meta">
+        <span>Report details</span>
+        <span className="ref">#{report.id.slice(0, 8)}</span>
       </div>
-      <h3>{report.title}</h3>
-      {pending ? (
-        <div className="pending-note">
-          <CircleDashed />
-          <span>Awaiting triage</span>
-        </div>
-      ) : (
-        <>
-          <div className="classification">
-            <span>
-              <Tag />
-              {categories[report.category]}
-            </span>
-            <span className={"priority " + report.priority?.toLowerCase()}>
-              <Flag />
+      <h2 id="detail-title" tabIndex="-1">
+        {report.title}
+      </h2>
+      <div className="detail-tags">
+        <Status status={report.status} />
+        {!pending && (
+          <>
+            <span>{categories[report.category]}</span>
+            <span className={report.priority === "HIGH" ? "high" : ""}>
               {priorities[report.priority]} priority
             </span>
-          </div>
-          <div className={"summary " + (fallback ? "fallback" : "")}>
-            <div>
-              {fallback ? <Flag /> : <Sparkles />}
-              <b>{fallback ? "Manual review" : "AI summary"}</b>
-            </div>
-            <p>
-              {report.summary ||
-                "Automatic triage was unavailable. Review the report manually."}
-            </p>
-          </div>
-        </>
-      )}
-      <div className="report-bottom">
-        <details className="report-details">
-          <summary>
-            <ChevronRight />
-            Report details
-          </summary>
-          <div className="detail-body">
-            <p>{report.description}</p>
-            {report.reporterContact && (
-              <p>
-                <strong>Contact</strong> {report.reporterContact}
-              </p>
-            )}
-            {pageLink && (
-              <a href={pageLink} target="_blank" rel="noopener noreferrer">
-                {pageLink}
-                <ExternalLink />
-              </a>
-            )}
-            <time dateTime={report.createdAt}>
-              Submitted {formatDate.format(new Date(report.createdAt))}
-            </time>
-          </div>
-        </details>
+          </>
+        )}
+      </div>
+      <section className="original">
+        <h3>Original report</h3>
+        <p>{report.description}</p>
+        {report.reporterContact && (
+          <p className="contact">Contact · {report.reporterContact}</p>
+        )}
+        {/^https?:\/\//i.test(report.pageUrl || "") && (
+          <a href={report.pageUrl} target="_blank" rel="noreferrer">
+            Open reported page <Icon name="external" />
+          </a>
+        )}
+      </section>
+      <section
+        className={
+          "triage " +
+          (pending ? "pending" : fallback ? "fallback" : "classified")
+        }
+      >
+        <h3>
+          <Icon name={pending ? "clock" : fallback ? "flag" : "spark"} />
+          {pending
+            ? "Awaiting triage"
+            : fallback
+              ? "Manual review"
+              : "AI summary"}
+        </h3>
+        <p>
+          {pending
+            ? "Your report is saved. Classification is in progress."
+            : report.summary ||
+              "Automatic triage was unavailable. Review the original report."}
+        </p>
+      </section>
+      <div className="detail-footer">
+        <time dateTime={report.createdAt}>
+          Submitted {formatDate.format(new Date(report.createdAt))}
+        </time>
         {next && (
           <button
-            className="status-button"
+            type="button"
+            className="primary-button"
+            disabled={busy || applied === report.status}
             onClick={advance}
-            disabled={updating || lastUpdate === report.status}
           >
-            {updating ? (
-              <LoaderCircle className="spin" />
-            ) : next === "RESOLVED" ? (
-              <Check />
-            ) : (
-              <ArrowRight />
-            )}
             {next === "RESOLVED" ? "Resolve" : "Start work"}
+            <Icon
+              name={
+                busy ? "spinner" : next === "RESOLVED" ? "check" : "forward"
+              }
+              className={busy ? "spin" : ""}
+            />
           </button>
         )}
       </div>
       {error && (
         <div role="alert" className="notice failure">
-          <AlertCircle />
+          <Icon name="alert" />
           {error}
         </div>
       )}
@@ -143,50 +137,17 @@ function ReportCard({ report, tenant, refresh }) {
   );
 }
 
-function EmptyQueue({ filtered, store, clear }) {
-  return (
-    <div className="empty-state">
-      {filtered ? (
-        <div className="empty-search">
-          <SearchX />
-        </div>
-      ) : (
-        <div className="paper-art" aria-hidden="true">
-          <div className="paper back" />
-          <div className="paper front">
-            <i />
-            <i />
-            <i />
-          </div>
-          <div className="inbox-tray">
-            <span />
-          </div>
-        </div>
-      )}
-      <h3>{filtered ? "No matching reports" : "No reports yet"}</h3>
-      <p>
-        {filtered
-          ? "Try adjusting the filters to see more reports."
-          : "Reports for " + store + " will appear here once submitted."}
-      </p>
-      {filtered && (
-        <button onClick={clear} className="text-button">
-          Clear filters
-        </button>
-      )}
-    </div>
-  );
-}
-
 export default function ReportQueue({
-  store,
   tenant,
   filters,
   setFilters,
   data,
-  clear,
+  selected,
+  selectReport,
+  back,
 }) {
   const filtered = Object.values(filters).some(Boolean);
+  const clear = () => setFilters(emptyFilters);
   function selector(key, label, options, all) {
     return (
       <Dropdown
@@ -198,58 +159,106 @@ export default function ReportQueue({
     );
   }
   return (
-    <section className="panel queue-panel" aria-labelledby="queue-heading">
-      <div className="queue-heading">
-        <div className="section-title">
-          <Inbox aria-hidden="true" />
-          <h2 id="queue-heading">Report queue</h2>
-        </div>
-        <button
-          aria-label="Refresh reports"
-          title="Refresh reports"
-          className="refresh-button"
-          disabled={data.loading}
-          onClick={data.refresh}
-        >
-          <RefreshCw className={data.loading ? "spin" : ""} />
-        </button>
-      </div>
+    <section aria-label="Reports">
       <div className="filters">
-        <ListFilter className="filter-icon" aria-hidden="true" />
         {selector("category", "Category", categories, "All categories")}
         {selector("priority", "Priority", priorities, "All priorities")}
         {selector("status", "Status", statuses, "All statuses")}
         {filtered && (
-          <button className="clear-button" onClick={clear}>
-            Clear<span className="sr-only"> filters</span>
+          <button type="button" className="text-button" onClick={clear}>
+            Clear filters
           </button>
         )}
+        <button
+          type="button"
+          className="icon-button refresh"
+          aria-label="Refresh reports"
+          title="Refresh reports"
+          disabled={data.loading}
+          onClick={data.refresh}
+        >
+          <Icon name="refresh" className={data.loading ? "spin" : ""} />
+        </button>
       </div>
       {data.error && (
-        <div role="alert" className="notice failure queue-alert">
-          <AlertCircle />
+        <div role="alert" className="notice failure">
+          <Icon name="alert" />
           <span>{data.error}</span>
-          <button onClick={data.refresh}>Retry</button>
+          <button type="button" onClick={data.refresh}>
+            Retry
+          </button>
         </div>
       )}
-      {data.reports?.length > 0 ? (
-        <div className="reports-list">
-          {data.reports.map((report) => (
-            <ReportCard
-              key={report.id}
-              report={report}
+      {data.reports?.length ? (
+        <div className="queue-layout">
+          <ul className="report-list" aria-label="Report list">
+            {data.reports.map((report) => (
+              <li key={report.id}>
+                <button
+                  id={"row-" + report.id}
+                  type="button"
+                  className="report-row"
+                  aria-label={report.title}
+                  aria-current={selected?.id === report.id ? "true" : undefined}
+                  onClick={() => selectReport(report.id)}
+                >
+                  <span className="row-title">{report.title}</span>
+                  <span className="row-tags">
+                    <Status status={report.status} />
+                    {report.triageState === "PENDING" ? (
+                      <span>Pending</span>
+                    ) : (
+                      <>
+                        <span>{categories[report.category]}</span>
+                        <span
+                          className={
+                            "row-priority " +
+                            (report.priority === "HIGH" ? "high" : "")
+                          }
+                        >
+                          {priorities[report.priority]} priority
+                        </span>
+                      </>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {selected && (
+            <ReportDetail
+              key={selected.id}
+              report={selected}
               tenant={tenant}
               refresh={data.refresh}
+              back={back}
             />
-          ))}
+          )}
         </div>
-      ) : data.error ? null : data.reports === null ? (
-        <div className="loading-state" role="status">
-          <LoaderCircle className="spin" />
+      ) : data.error ? null : data.reports === null || data.all === null ? (
+        <div className="empty-state" role="status">
+          <Icon name="spinner" className="spin" />
           Loading reports…
         </div>
       ) : (
-        <EmptyQueue filtered={filtered} store={store} clear={clear} />
+        <div className="empty-state">
+          <span className="empty-icon">
+            <Icon name={filtered ? "search" : "inbox"} />
+          </span>
+          <h2>{filtered ? "No matching reports" : "No reports yet"}</h2>
+          <p>
+            {filtered
+              ? "Try a different category, priority or status."
+              : "Reports for " +
+                stores[tenant] +
+                " will appear here once submitted."}
+          </p>
+          {filtered && (
+            <button className="text-button" onClick={clear}>
+              Clear filters
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

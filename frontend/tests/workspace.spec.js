@@ -59,6 +59,7 @@ test("validates a report, preserves it after a failed submission and displays th
   });
   await page.goto("/");
   await expect(page.getByText("No reports yet")).toBeVisible();
+  await page.getByRole("link", { name: "New report" }).click();
   await page
     .getByRole("button", { name: "Submit report", exact: true })
     .click();
@@ -87,6 +88,10 @@ test("validates a report, preserves it after a failed submission and displays th
     page.getByRole("heading", { name: "Payment receipt missing" }),
   ).toBeVisible();
   await expect(page.getByText("Review this report manually.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Payment receipt missing", exact: true }),
+  ).toBeFocused();
+  await page.getByRole("link", { name: "New report" }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("");
   expect(reports[0]).toMatchObject({
     title: "Payment receipt missing",
@@ -154,10 +159,13 @@ test("switching storefronts hides previous reports and separates report drafts",
   await expect(
     page.getByRole("heading", { name: initialReport.title }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "New report" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Temple draft");
   await choose(page, "Active storefront", "Kerala Spices");
+  await page.getByRole("button", { name: "Back to queue" }).click();
   await expect(page.getByText("No reports yet")).toBeVisible();
   await expect(page.getByText(initialReport.title)).toHaveCount(0);
+  await page.getByRole("link", { name: "New report" }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("");
   await choose(page, "Active storefront", "Temple Padmanabha");
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
@@ -198,8 +206,12 @@ test("mobile controls can switch tenants, submit a report and fit the viewport",
   await intercept(page, async () => ({ body: [] }));
   await page.goto("/");
   for (const label of ["Category", "Priority", "Status"]) {
-    const text = page.getByRole("combobox", { name: label }).locator(".dropdown-value");
-    expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const text = page
+      .getByRole("combobox", { name: label })
+      .locator(".dropdown-value");
+    expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
   }
   await choose(page, "Active storefront", "Twilight by Twinkle");
   await expect(page.getByText("No reports yet")).toBeVisible();
@@ -223,14 +235,20 @@ test("the total reports shortcut restores the full queue after filtering on an a
     body: url.searchParams.size ? [] : [initialReport],
   }));
   await page.goto("/");
-  await expect(page.getByText(initialReport.title)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: initialReport.title, exact: true }),
+  ).toBeVisible();
   await choose(page, "Category", "Feature request");
   await expect(page.getByText("No matching reports")).toBeVisible();
   const allReports = page.getByRole("button", { name: "Show total reports" });
   await expect(allReports).toContainText("1");
   await allReports.click();
-  await expect(page.getByText(initialReport.title)).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Category" })).toHaveText("All categories");
+  await expect(
+    page.getByRole("button", { name: initialReport.title, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Category" })).toHaveText(
+    "Category",
+  );
 });
 
 test("a delayed response from the previous storefront cannot repopulate the active queue", async ({
@@ -281,10 +299,14 @@ test("a failed first load shows the error and the retry control recovers the que
   );
   await expect(page.getByText("No reports yet")).toHaveCount(0);
   await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(page.getByText(initialReport.title)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: initialReport.title, exact: true }),
+  ).toBeVisible();
 });
 
-test("all four dropdowns expose a custom option list and restore focus on Escape", async ({ page }) => {
+test("all four dropdowns expose a custom option list and restore focus on Escape", async ({
+  page,
+}) => {
   await intercept(page, async () => ({ body: [] }));
   await page.goto("/");
   const controls = page.getByRole("combobox");
@@ -305,9 +327,154 @@ test("all four dropdowns expose a custom option list and restore focus on Escape
   await priority.focus();
   await page.keyboard.press("Space");
   await page.keyboard.type("hi");
-  await expect(page.getByRole("option", { name: "High", exact: true })).toBeFocused();
+  await expect(
+    page.getByRole("option", { name: "High", exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(priority).toHaveText("High");
   await choose(page, "Priority", "All priorities");
-  await expect(priority).toHaveText("All priorities");
+  await expect(priority).toHaveText("Priority");
+});
+
+test("follows the system theme until an explicit choice persists across reloads", async ({
+  page,
+}) => {
+  await intercept(page, async () => ({ body: [] }));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  const root = page.locator("html");
+  await expect(root).toHaveCSS("color-scheme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(root).toHaveCSS("color-scheme", "light");
+  await page.getByRole("button", { name: "Use dark mode" }).click();
+  await expect(root).toHaveCSS("color-scheme", "dark");
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Use light mode" }),
+  ).toBeVisible();
+  await expect(root).toHaveCSS("color-scheme", "dark");
+  await page.getByRole("button", { name: "Use light mode" }).click();
+  await expect(root).toHaveCSS("color-scheme", "light");
+});
+
+test("Tab closes a custom menu and continues to the next filter", async ({
+  page,
+}) => {
+  await intercept(page, async () => ({ body: [] }));
+  await page.goto("/");
+  const category = page.getByRole("combobox", { name: "Category" });
+  await category.click();
+  await page.keyboard.press("End");
+  await expect(
+    page.getByRole("option", { name: "Uncategorized" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Priority" })).toBeFocused();
+  await expect(category).toHaveText("Category");
+});
+
+test("mobile opens a selected report and returns to the queue", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await intercept(page, async () => ({ body: [initialReport] }));
+  await page.goto("/");
+  const row = page.getByRole("button", {
+    name: initialReport.title,
+    exact: true,
+  });
+  await expect(row).toBeVisible();
+  await expect(page.getByRole("article")).toBeHidden();
+  await row.click();
+  await expect(page.getByRole("article")).toContainText(
+    initialReport.description,
+  );
+  await page.getByRole("button", { name: "Back to queue" }).click();
+  await expect(row).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
+
+test("a report chosen after widening a mobile detail view becomes the desktop selection", async ({
+  page,
+}) => {
+  const second = {
+    ...initialReport,
+    title: "Receipt did not arrive",
+    id: "095a94f2-1a40-4e04-8977-d018ecd347be",
+  };
+  await intercept(page, async () => ({ body: [initialReport, second] }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: initialReport.title }).click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: second.title }).click();
+  await expect(page.getByRole("article")).toHaveAccessibleName(second.title);
+});
+
+test("skip navigation keeps the compose screen open", async ({ page }) => {
+  await intercept(page, async () => ({ body: [] }));
+  await page.goto("/#new-report");
+  const skip = page.getByRole("link", { name: "Skip to workspace" });
+  await skip.focus();
+  await skip.press("Enter");
+  await expect(page.getByRole("heading", { name: "New report" })).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
+test("long reports and menus fit a narrow phone in either theme", async ({
+  page,
+}) => {
+  const title = "BookingRef".repeat(16);
+  await page.setViewportSize({ width: 320, height: 600 });
+  await intercept(page, async () => ({ body: [{ ...initialReport, title }] }));
+  await page.goto("/");
+  for (const mode of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: mode });
+    const category = page.getByRole("combobox", { name: "Category" });
+    await category.click();
+    const menu = page.getByRole("listbox");
+    const box = await menu.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(box.y + box.height).toBeLessThanOrEqual(600);
+    await page.getByRole("heading", { name: "Report queue" }).click();
+    await expect(menu).toHaveCount(0);
+    await page.getByRole("button", { name: title }).click();
+    await expect(page.getByRole("article")).toHaveAccessibleName(title);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+    await page.getByRole("button", { name: "Back to queue" }).click();
+  }
+});
+
+test("a background queue load leaves focus in the active form field", async ({
+  page,
+}) => {
+  let finish;
+  const hold = new Promise((resolve) => {
+    finish = resolve;
+  });
+  await intercept(page, async () => {
+    await hold;
+    return { body: [initialReport] };
+  });
+  await page.goto("/#new-report");
+  const details = page.getByLabel("Description", { exact: true });
+  await details.fill("Draft in progress");
+  const response = page.waitForResponse((resp) =>
+    resp.url().endsWith("/api/reports"),
+  );
+  finish();
+  await response;
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  await expect(details).toBeFocused();
 });

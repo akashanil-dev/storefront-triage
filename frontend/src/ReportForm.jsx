@@ -1,13 +1,5 @@
 import { useRef, useState } from "react";
-import {
-  AlertCircle,
-  Check,
-  ChevronDown,
-  LoaderCircle,
-  Plus,
-  Send,
-  SquarePen,
-} from "lucide-react";
+import Icon from "./Icon";
 import { request, stores } from "./reports";
 
 export const blankDraft = {
@@ -44,6 +36,7 @@ export default function ReportForm({
   busy,
   setBusy,
   onSubmitted,
+  onBack,
 }) {
   const [expanded, setExpanded] = useState(
     Boolean(draft.reporterContact || draft.pageUrl),
@@ -60,7 +53,7 @@ export default function ReportForm({
 
   async function submit(event) {
     event.preventDefault();
-    if (sending.current) return;
+    if (busy || sending.current) return;
     const problems = validate(draft);
     setErrors(problems);
     setNotice(null);
@@ -80,19 +73,14 @@ export default function ReportForm({
           .map(([key, value]) => [key, value.trim()])
           .filter(([, value]) => value),
       );
-      await request(tenant, "", {
+      const report = await request(tenant, "", {
         method: "POST",
         body: JSON.stringify(payload),
       });
       setDraft(blankDraft);
-      setExpanded(false);
-      setNotice({
-        ok: true,
-        text: "Report submitted to " + stores[tenant] + ".",
-      });
-      onSubmitted();
+      onSubmitted(report);
     } catch (error) {
-      setNotice({ ok: false, text: error.message });
+      setNotice(error.message);
     } finally {
       setBusy(false);
       sending.current = false;
@@ -130,17 +118,21 @@ export default function ReportForm({
   }
 
   return (
-    <section
-      className="panel form-panel"
-      aria-labelledby="form-heading"
-      id="new-report"
-    >
+    <section className="form-page" aria-labelledby="form-heading">
+      <button
+        className="back-link"
+        type="button"
+        onClick={onBack}
+        disabled={busy}
+      >
+        <Icon name="back" />
+        Back to queue
+      </button>
       <div className="form-heading">
-        <div className="section-title">
-          <SquarePen aria-hidden="true" />
-          <h2 id="form-heading">Submit a report</h2>
-        </div>
-        <p>Flag an issue or suggest an improvement.</p>
+        <h1 id="form-heading">New report</h1>
+        <p>
+          Submitting to <strong>{stores[tenant]}</strong>
+        </p>
       </div>
       <form onSubmit={submit} noValidate>
         {field("title", "Title", "e.g. Booking receipt never arrived", 160)}
@@ -159,7 +151,7 @@ export default function ReportForm({
           aria-controls="report-extras"
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? <ChevronDown /> : <Plus />}{" "}
+          <Icon name={expanded ? "down" : "plus"} />{" "}
           {expanded ? "Hide optional details" : "Add optional details"}
         </button>
         <div id="report-extras" hidden={!expanded}>
@@ -172,27 +164,25 @@ export default function ReportForm({
           {field("pageUrl", "Page URL", "https://", 2048)}
         </div>
         {notice && (
-          <div
-            className={"notice " + (notice.ok ? "success" : "failure")}
-            role={notice.ok ? "status" : "alert"}
-          >
-            {notice.ok ? <Check /> : <AlertCircle />}
-            {notice.text}
+          <div className="notice failure" role="alert">
+            <Icon name="alert" />
+            {notice}
           </div>
         )}
-        <button type="submit" className="submit-button" disabled={busy}>
-          {busy ? (
-            <>
-              <LoaderCircle className="spin" />
-              Submitting…
-            </>
-          ) : (
-            <>
-              Submit report
-              <Send />
-            </>
-          )}
-        </button>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="quiet-button"
+            onClick={onBack}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button type="submit" className="primary-button" disabled={busy}>
+            {busy && <Icon name="spinner" className="spin" />}
+            {busy ? "Submitting…" : "Submit report"}
+          </button>
+        </div>
       </form>
     </section>
   );
