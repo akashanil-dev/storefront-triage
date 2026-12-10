@@ -176,6 +176,7 @@ export default function Dropdown({
           role="listbox"
           aria-label={label}
           className="dropdown-menu"
+          data-side={position.bottom ? "above" : "below"}
           style={position}
           ref={list}
         >

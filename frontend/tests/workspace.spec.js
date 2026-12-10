@@ -514,3 +514,35 @@ test("the queue announces each assigned priority and shows it on the selected re
     }
   }
 });
+
+test("menu and report transitions respect changes to the device motion preference", async ({
+  page,
+}) => {
+  await intercept(page, async () => ({ body: [initialReport] }));
+  await page.goto("/");
+  const category = page.getByRole("combobox", { name: "Category" });
+  const menu = page.getByRole("listbox");
+  const detail = page.getByRole("article");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await category.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await expect(menu).not.toHaveCSS("animation-name", "none");
+  await expect(detail).not.toHaveCSS("animation-name", "none");
+  await expect(category.locator("svg")).not.toHaveCSS(
+    "transition-duration",
+    "0s",
+  );
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(menu).toHaveCSS("animation-name", "none");
+  await expect(detail).toHaveCSS("animation-name", "none");
+  await expect(category.locator("svg")).toHaveCSS("transition-duration", "0s");
+  await page.keyboard.press("Escape");
+  await expect(category).toBeFocused();
+  await category.click();
+  await expect(menu).toHaveCSS("animation-name", "none");
+  await page.getByRole("option", { name: "Bug", exact: true }).click();
+  await expect(category).toHaveText("Bug");
+});
