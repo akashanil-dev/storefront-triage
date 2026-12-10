@@ -25,6 +25,14 @@
   --amber: #754919;
   --error-bg: #fff1ed;
   --error: #a22c28;
+  --priority-high-bg: #9c331c;
+  --priority-high-ink: #fff;
+  --priority-medium-bg: #f6d38d;
+  --priority-medium-ink: #492f0d;
+  --priority-medium-line: #af813f;
+  --priority-low-bg: #e5eef6;
+  --priority-low-ink: #354f65;
+  --priority-low-line: #9eafbd;
   --shadow: 0 8px 28px #30201520;
   font-family: "Outfit Variable", Outfit, sans-serif;
   font-synthesis: none;
@@ -32,32 +40,40 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #181513;
-  --surface: #211d1a;
-  --ink: #f8f2ed;
-  --muted: #c0b4aa;
-  --accent: #ffab80;
-  --apricot: #33241d;
-  --selection-line: #79513e;
-  --line: #473e38;
-  --control-line: #97877b;
-  --hover: #302924;
+  --paper: #343130;
+  --surface: #494440;
+  --ink: #fcf8f3;
+  --muted: #e1d7ce;
+  --accent: #ffbb91;
+  --apricot: #58463d;
+  --selection-line: #b58b71;
+  --line: #746a62;
+  --control-line: #b6a99e;
+  --hover: #574f49;
   --primary: #f5e9de;
   --on-primary: #211913;
   --primary-hover: #ffdbc1;
-  --disabled: #3b332e;
-  --on-disabled: #bdafa4;
-  --blue-bg: #243746;
-  --blue: #b6d8f3;
-  --purple-bg: #392d46;
-  --purple: #debfef;
-  --green-bg: #253a2e;
-  --green: #b6e1c2;
-  --amber-bg: #40321e;
-  --amber: #f0cf98;
-  --error-bg: #442b27;
-  --error: #ffb6a8;
-  --shadow: 0 8px 28px #0006;
+  --disabled: #554f49;
+  --on-disabled: #dccfc4;
+  --blue-bg: #354e60;
+  --blue: #d6eaf9;
+  --purple-bg: #53435d;
+  --purple: #f1dffb;
+  --green-bg: #384f42;
+  --green: #d2f1d9;
+  --amber-bg: #594932;
+  --amber: #ffe4af;
+  --error-bg: #61403a;
+  --error: #ffd2c7;
+  --priority-high-bg: #ffab96;
+  --priority-high-ink: #4b2119;
+  --priority-medium-bg: #efc982;
+  --priority-medium-ink: #473012;
+  --priority-medium-line: #efc982;
+  --priority-low-bg: #46596b;
+  --priority-low-ink: #deebf6;
+  --priority-low-line: #97acc0;
+  --shadow: 0 8px 28px #17131145;
 }
 * {
   box-sizing: border-box;
@@ -410,6 +426,7 @@ main:focus,
   background: var(--surface);
 }
 .report-list {
+  container-type: inline-size;
   padding: 5px;
   list-style: none;
   min-width: 0;
@@ -420,7 +437,11 @@ main:focus,
 .report-row {
   position: relative;
   width: 100%;
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title priority" "tags tags";
+  align-items: start;
+  gap: 8px 12px;
   text-align: left;
   padding: 17px 16px;
   border-radius: 10px;
@@ -443,6 +464,7 @@ main:focus,
   background: var(--accent);
 }
 .row-title {
+  grid-area: title;
   font-size: 19px;
   font-weight: 600;
   line-height: 1.3;
@@ -455,13 +477,67 @@ main:focus,
   gap: 6px 12px;
   color: var(--muted);
   font-size: 14px;
-  margin-top: 9px;
 }
-.row-priority {
-  margin-left: auto;
+.row-tags {
+  grid-area: tags;
 }
-.high {
-  color: var(--accent);
+.detail-tags {
+  margin-top: 10px;
+}
+.priority-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--priority-low-line);
+  border-radius: 7px;
+  background: var(--priority-low-bg);
+  color: var(--priority-low-ink);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.report-row > .priority-badge {
+  grid-area: priority;
+  justify-self: end;
+}
+.priority-badge[data-level="MEDIUM"] {
+  background: var(--priority-medium-bg);
+  color: var(--priority-medium-ink);
+  border-color: var(--priority-medium-line);
+}
+.priority-badge[data-level="HIGH"] {
+  background: var(--priority-high-bg);
+  color: var(--priority-high-ink);
+  border-color: var(--priority-high-bg);
+}
+.priority-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.priority-meter i {
+  width: 3px;
+  height: 5px;
+  border: 1px solid currentColor;
+  border-radius: 1px;
+}
+.priority-meter i:nth-child(2) {
+  height: 9px;
+}
+.priority-meter i:nth-child(3) {
+  height: 13px;
+}
+.priority-meter i:first-child,
+.priority-badge[data-level="MEDIUM"] i:nth-child(2),
+.priority-badge[data-level="HIGH"] i {
+  background: currentColor;
+}
+@container (max-width: 410px) {
+  .report-row {
+    grid-template-areas: "title title" "tags priority";
+  }
 }
 .chip {
   display: inline-flex;
@@ -759,9 +835,6 @@ main:focus,
   .mobile-back {
     display: inline-flex;
     margin-bottom: 10px;
-  }
-  .row-priority {
-    margin-left: 0;
   }
   .form-page form {
     padding: 0;

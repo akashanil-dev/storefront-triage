@@ -22,6 +22,21 @@ function Status({ status }) {
   );
 }
 
+function PriorityBadge({ priority, id }) {
+  const label = priorities[priority];
+  if (!label) return null;
+  return (
+    <span id={id} className="priority-badge" data-level={priority}>
+      <span className="priority-meter" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      {label} priority
+    </span>
+  );
+}
+
 function ReportDetail({ report, tenant, refresh, back }) {
   const [error, setError] = useState("");
   const [applied, setApplied] = useState(null);
@@ -63,15 +78,9 @@ function ReportDetail({ report, tenant, refresh, back }) {
         {report.title}
       </h2>
       <div className="detail-tags">
+        {!pending && <PriorityBadge priority={report.priority} />}
         <Status status={report.status} />
-        {!pending && (
-          <>
-            <span>{categories[report.category]}</span>
-            <span className={report.priority === "HIGH" ? "high" : ""}>
-              {priorities[report.priority]} priority
-            </span>
-          </>
-        )}
+        {!pending && <span>{categories[report.category]}</span>}
       </div>
       <section className="original">
         <h3>Original report</h3>
@@ -199,26 +208,28 @@ export default function ReportQueue({
                   type="button"
                   className="report-row"
                   aria-label={report.title}
+                  aria-describedby={
+                    report.triageState !== "PENDING" &&
+                    priorities[report.priority]
+                      ? "priority-" + report.id
+                      : undefined
+                  }
                   aria-current={selected?.id === report.id ? "true" : undefined}
                   onClick={() => selectReport(report.id)}
                 >
                   <span className="row-title">{report.title}</span>
+                  {report.triageState !== "PENDING" && (
+                    <PriorityBadge
+                      id={"priority-" + report.id}
+                      priority={report.priority}
+                    />
+                  )}
                   <span className="row-tags">
                     <Status status={report.status} />
                     {report.triageState === "PENDING" ? (
                       <span>Pending</span>
                     ) : (
-                      <>
-                        <span>{categories[report.category]}</span>
-                        <span
-                          className={
-                            "row-priority " +
-                            (report.priority === "HIGH" ? "high" : "")
-                          }
-                        >
-                          {priorities[report.priority]} priority
-                        </span>
-                      </>
+                      <span>{categories[report.category]}</span>
                     )}
                   </span>
                 </button>

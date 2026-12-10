@@ -478,3 +478,39 @@ test("a background queue load leaves focus in the active form field", async ({
   );
   await expect(details).toBeFocused();
 });
+
+test("the queue announces each assigned priority and shows it on the selected report", async ({
+  page,
+}) => {
+  const reports = ["HIGH", "MEDIUM", "LOW", null].map((priority, index) => ({
+    ...initialReport,
+    id: initialReport.id.slice(0, -1) + index,
+    title: "Receipt report " + index,
+    priority,
+    triageState: priority ? "CLASSIFIED" : "PENDING",
+  }));
+  await intercept(page, async () => ({ body: reports }));
+  await page.goto("/");
+  for (const report of reports) {
+    const row = page.getByRole("button", { name: report.title, exact: true });
+    await row.click();
+    const detail = page.getByRole("article", { name: report.title });
+    if (report.priority) {
+      const label =
+        report.priority[0] +
+        report.priority.slice(1).toLowerCase() +
+        " priority";
+      await expect(row).toHaveAccessibleDescription(label);
+      await expect(row.getByText(label, { exact: true })).toBeVisible();
+      await expect(detail.getByText(label, { exact: true })).toBeVisible();
+    } else {
+      await expect(row).toHaveAccessibleDescription("");
+      await expect(
+        detail.getByText(/^(High|Medium|Low) priority$/),
+      ).toHaveCount(0);
+      await expect(
+        detail.getByRole("heading", { name: "Awaiting triage" }),
+      ).toBeVisible();
+    }
+  }
+});
