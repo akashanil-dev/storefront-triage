@@ -1,0 +1,49 @@
+name: storefront-triage
+services:
+  db:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/opt/triage/start-postgres.sh"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: storefront
+      POSTGRES_PASSWORD_FILE: /run/postgres-bootstrap
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - app-credentials:/run/app-credentials
+      - ./deploy/start-postgres.sh:/opt/triage/start-postgres.sh:ro
+      - ./deploy/create-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d storefront"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/storefront
+      SPRING_DATASOURCE_USERNAME: storefront_app
+      SPRING_CONFIG_IMPORT: configtree:/run/app-credentials/
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-5000}
+    volumes:
+      - app-credentials:/run/app-credentials:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${APP_PORT:-8385}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  pgdata:
+  app-credentials:
