@@ -1,0 +1,15 @@
+services:
+  backend:
+    environment:
+      LLM_API_KEY: local-fixture
+      LLM_BASE_URL: http://mock-provider:9000/v1
+      LLM_MODEL: local-fixture
+      LLM_TIMEOUT_MS: 1500
+    depends_on:
+      mock-provider:
+        condition: service_started
+  mock-provider:
+    image: python:3.13-alpine
+    command: ["python", "/fixture.py"]
+    volumes:
+      - ./tests/mock-provider.py:/fixture.py:ro
