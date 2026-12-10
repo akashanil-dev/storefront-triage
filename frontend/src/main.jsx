@@ -3,13 +3,12 @@ import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
   CheckCheck,
-  ChevronDown,
   CircleDot,
   Clock3,
   Layers,
   Plus,
-  Store,
 } from "lucide-react";
+import Dropdown from "./Dropdown";
 import ReportForm, { blankDraft } from "./ReportForm";
 import ReportQueue from "./ReportQueue";
 import { emptyFilters, stores, useReports } from "./reports";
@@ -40,28 +39,17 @@ function Header({ tenant, select, busy }) {
           <span>Relay</span>
         </div>
         <span className="brand-context">Storefront operations</span>
-        <label className="tenant-picker">
-          <span className="store-icon">
-            <Store aria-hidden="true" />
-          </span>
-          <span className="tenant-info">
-            <span className="tenant-label">Active storefront</span>
-            <span className="tenant-name">{stores[tenant]}</span>
-          </span>
-          <ChevronDown className="tenant-caret" aria-hidden="true" />
-          <select
-            aria-label="Active storefront"
-            disabled={busy}
+        <div className="storefront-switcher">
+          <span aria-hidden="true">Active storefront</span>
+          <Dropdown
+            label="Active storefront"
+            options={stores}
             value={tenant}
-            onChange={(event) => select(event.target.value)}
-          >
-            {Object.entries(stores).map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={select}
+            disabled={busy}
+            align="end"
+          />
+        </div>
       </div>
     </header>
   );

@@ -16,6 +16,11 @@ const initialReport = {
   createdAt: "2026-03-05T09:30:00Z",
 };
 
+async function choose(page, label, text) {
+  await page.getByRole("combobox", { name: label, exact: true }).click();
+  await page.getByRole("option", { name: text, exact: true }).click();
+}
+
 async function intercept(page, handler) {
   await page.route("**/api/reports**", async (route) => {
     const req = route.request();
@@ -116,11 +121,9 @@ test("sends all filter values, advances each status and keeps the full storefron
   });
   await page.goto("/");
   await expect(page.getByText(initialReport.summary)).toBeVisible();
-  await page
-    .getByLabel("Category", { exact: true })
-    .selectOption("BOOKING_PAYMENT");
-  await page.getByLabel("Priority", { exact: true }).selectOption("HIGH");
-  await page.getByLabel("Status", { exact: true }).selectOption("OPEN");
+  await choose(page, "Category", "Booking / payment");
+  await choose(page, "Priority", "High");
+  await choose(page, "Status", "Open");
   await expect
     .poll(() => queries)
     .toContainEqual({
@@ -152,11 +155,11 @@ test("switching storefronts hides previous reports and separates report drafts",
     page.getByRole("heading", { name: initialReport.title }),
   ).toBeVisible();
   await page.getByLabel("Title", { exact: true }).fill("Temple draft");
-  await page.getByLabel("Active storefront").selectOption(spices);
+  await choose(page, "Active storefront", "Kerala Spices");
   await expect(page.getByText("No reports yet")).toBeVisible();
   await expect(page.getByText(initialReport.title)).toHaveCount(0);
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("");
-  await page.getByLabel("Active storefront").selectOption(temple);
+  await choose(page, "Active storefront", "Temple Padmanabha");
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
     "Temple draft",
   );
@@ -194,9 +197,11 @@ test("mobile controls can switch tenants, submit a report and fit the viewport",
   await page.setViewportSize({ width: 360, height: 780 });
   await intercept(page, async () => ({ body: [] }));
   await page.goto("/");
-  await page
-    .getByLabel("Active storefront")
-    .selectOption("twilight-by-twinkle");
+  for (const label of ["Category", "Priority", "Status"]) {
+    const text = page.getByRole("combobox", { name: label }).locator(".dropdown-value");
+    expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await choose(page, "Active storefront", "Twilight by Twinkle");
   await expect(page.getByText("No reports yet")).toBeVisible();
   await page.getByRole("link", { name: "New report", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
@@ -219,15 +224,13 @@ test("the total reports shortcut restores the full queue after filtering on an a
   }));
   await page.goto("/");
   await expect(page.getByText(initialReport.title)).toBeVisible();
-  await page
-    .getByLabel("Category", { exact: true })
-    .selectOption("FEATURE_REQUEST");
+  await choose(page, "Category", "Feature request");
   await expect(page.getByText("No matching reports")).toBeVisible();
   const allReports = page.getByRole("button", { name: "Show total reports" });
   await expect(allReports).toContainText("1");
   await allReports.click();
   await expect(page.getByText(initialReport.title)).toBeVisible();
-  await expect(page.getByLabel("Category", { exact: true })).toHaveValue("");
+  await expect(page.getByRole("combobox", { name: "Category" })).toHaveText("All categories");
 });
 
 test("a delayed response from the previous storefront cannot repopulate the active queue", async ({
@@ -248,7 +251,7 @@ test("a delayed response from the previous storefront cannot repopulate the acti
   );
   await page.goto("/");
   await started;
-  await page.getByLabel("Active storefront").selectOption(spices);
+  await choose(page, "Active storefront", "Kerala Spices");
   await expect(page.getByText("No reports yet")).toBeVisible();
   allowTemple();
   await expect(
@@ -279,4 +282,32 @@ test("a failed first load shows the error and the retry control recovers the que
   await expect(page.getByText("No reports yet")).toHaveCount(0);
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByText(initialReport.title)).toBeVisible();
+});
+
+test("all four dropdowns expose a custom option list and restore focus on Escape", async ({ page }) => {
+  await intercept(page, async () => ({ body: [] }));
+  await page.goto("/");
+  const controls = page.getByRole("combobox");
+  await expect(controls).toHaveCount(4);
+  for (const control of await controls.all()) {
+    await control.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("listbox");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("option", { selected: true })).toHaveCount(1);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(control).toBeFocused();
+  }
+
+  const priority = page.getByRole("combobox", { name: "Priority" });
+  await priority.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.type("hi");
+  await expect(page.getByRole("option", { name: "High", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(priority).toHaveText("High");
+  await choose(page, "Priority", "All priorities");
+  await expect(priority).toHaveText("All priorities");
 });

@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
-  ChevronDown,
   ChevronRight,
   CircleDashed,
   ExternalLink,
@@ -16,6 +15,7 @@ import {
   Sparkles,
   Tag,
 } from "lucide-react";
+import Dropdown from "./Dropdown";
 import { categories, priorities, request, statuses } from "./reports";
 
 const formatDate = new Intl.DateTimeFormat(undefined, {
@@ -189,21 +189,12 @@ export default function ReportQueue({
   const filtered = Object.values(filters).some(Boolean);
   function selector(key, label, options, all) {
     return (
-      <label className={"filter-select " + (filters[key] ? "chosen" : "")}>
-        <select
-          value={filters[key]}
-          aria-label={label}
-          onChange={(e) => setFilters({ ...filters, [key]: e.target.value })}
-        >
-          <option value="">{all}</option>
-          {Object.entries(options).map(([value, text]) => (
-            <option key={value} value={value}>
-              {text}
-            </option>
-          ))}
-        </select>
-        <ChevronDown aria-hidden="true" />
-      </label>
+      <Dropdown
+        label={label}
+        options={{ "": all, ...options }}
+        value={filters[key]}
+        onChange={(value) => setFilters({ ...filters, [key]: value })}
+      />
     );
   }
   return (
