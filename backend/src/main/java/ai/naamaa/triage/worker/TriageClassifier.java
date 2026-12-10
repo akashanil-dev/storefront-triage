@@ -41,7 +41,7 @@ class TriageClassifier {
             in one or two English sentences, up to 320 characters. Avoid personal information.
             """;
     private static final TriageResult FALLBACK = new TriageResult("FALLBACK", "UNCATEGORIZED", "MEDIUM",
-            "Review the report and assign a category and priority.");
+            "Open the report details and review the original description to decide the next step.");
 
     private final ObjectMapper json;
     private final ObjectReader strictJson;

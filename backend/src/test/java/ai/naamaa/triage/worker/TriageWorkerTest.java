@@ -45,7 +45,7 @@ class TriageWorkerTest {
         assertThat(db.queryForMap("select triage_state, category, priority, summary, status from reports where id = ?", id))
                 .containsEntry("triage_state", "FALLBACK").containsEntry("category", "UNCATEGORIZED")
                 .containsEntry("priority", "MEDIUM").containsEntry("status", "IN_PROGRESS")
-                .containsEntry("summary", "Review the report and assign a category and priority.");
+                .containsEntry("summary", "Open the report details and review the original description to decide the next step.");
         db.update("update reports set summary = 'Reviewed' where id = ?", id);
         worker.processNext();
         assertThat(summary(id)).isEqualTo("Reviewed");

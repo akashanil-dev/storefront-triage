@@ -164,7 +164,7 @@ class TriageClassifierTest {
         assertThat(result.state()).isEqualTo("FALLBACK");
         assertThat(result.category()).isEqualTo("UNCATEGORIZED");
         assertThat(result.priority()).isEqualTo("MEDIUM");
-        assertThat(result.summary()).isEqualTo("Review the report and assign a category and priority.");
+        assertThat(result.summary()).isEqualTo("Open the report details and review the original description to decide the next step.");
     }
 
     private TriageResult classify() {
