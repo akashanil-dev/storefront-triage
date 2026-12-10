@@ -1,5 +1,8 @@
 package ai.naamaa.triage.reports;
 
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -35,8 +38,21 @@ class ApiErrors {
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ErrorBody> invalidBody() {
+    ResponseEntity<ErrorBody> invalidBody(HttpMessageNotReadableException e) {
+        if (e.getCause() instanceof InvalidFormatException invalid && invalid.getTargetType() == Report.Status.class) {
+            return error(HttpStatus.BAD_REQUEST, "Use a named status: OPEN, IN_PROGRESS or RESOLVED.");
+        }
         return error(HttpStatus.BAD_REQUEST, "Check the request JSON and field values.");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ErrorBody> unsupportedType() {
+        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Send the request as application/json.");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ErrorBody> unsupportedMethod() {
+        return error(HttpStatus.METHOD_NOT_ALLOWED, "This HTTP method is unavailable for the requested resource.");
     }
 
     private ResponseEntity<ErrorBody> error(HttpStatus status, String message) {

@@ -53,6 +53,18 @@ class ReportApiTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").exists());
     }
 
+    @Test void requiresNamedStatusAndJsonMediaType() throws Exception {
+        var id = submit("shop-five");
+        var path = REPORTS + "/" + id + "/status";
+        api.perform(patch(path).header(HEADER, "shop-five").contentType("application/json")
+                .content("{\"status\":1}")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("IN_PROGRESS")));
+        api.perform(post(REPORTS).header(HEADER, "shop-five").contentType("text/plain")
+                .content("text")).andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+    }
+
     @Test void lifecycleAndFilters() throws Exception {
         var id = submit("shop-four");
         var path = REPORTS + "/" + id + "/status";
